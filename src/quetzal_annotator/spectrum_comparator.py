@@ -16,6 +16,8 @@ import math
 
 def eprint(*args, **kwargs): print(*args, file=sys.stderr, **kwargs)
 
+sys.path.insert(0,'/proteomics/zsun/software/quetzal-annotator/src/')
+import quetzal_annotator
 from quetzal_annotator.spectrum import Spectrum
 from quetzal_annotator.spectrum_annotator import SpectrumAnnotator
 from quetzal_annotator.proforma_peptidoform import ProformaPeptidoform
@@ -55,7 +57,7 @@ class SpectrumComparator:
 
     ####################################################################################################
     #### Compare two spectra with USIs as input
-    def compare_usis(self, reference_spectrum_usi=None, target_spectrum_usi=None, tolerance=None, verbose=None):
+    def compare_usis(self, reference_spectrum_usi=None, target_spectrum_usi=None, tolerance=None, verbose=None, exclude_b1b2=False):
 
         if target_spectrum_usi is None:
             eprint(f"ERROR: [compare_usis] target_spectrum_usi must be provided, but is None")
@@ -88,7 +90,15 @@ class SpectrumComparator:
         if verbose:
             print(f"INFO: Fetched target spectrum in {t1-t0:.4f} seconds")
 
-        comparison_scores = self.compare_spectra(reference_spectrum=reference_spectrum, reference_spectrum_usi=reference_spectrum_usi, target_spectrum=target_spectrum, target_spectrum_usi=target_spectrum_usi, tolerance=tolerance, verbose=verbose)
+        comparison_scores = self.compare_spectra(
+            reference_spectrum=reference_spectrum,
+            reference_spectrum_usi=reference_spectrum_usi,
+            target_spectrum=target_spectrum,
+            target_spectrum_usi=target_spectrum_usi,
+            tolerance=tolerance,
+            verbose=verbose,
+            exclude_b1b2=exclude_b1b2,
+        )
 
         return comparison_scores
 
@@ -96,7 +106,16 @@ class SpectrumComparator:
 
     ####################################################################################################
     #### Compare two spectrum objects with their USI objects as input
-    def compare_spectra(self, reference_spectrum=None, reference_spectrum_usi=None, target_spectrum=None, target_spectrum_usi=None, tolerance=None, verbose=None):
+    def compare_spectra(
+        self,
+        reference_spectrum=None,
+        reference_spectrum_usi=None,
+        target_spectrum=None,
+        target_spectrum_usi=None,
+        tolerance=None,
+        verbose=None,
+        exclude_b1b2=False,
+    ):
 
         if target_spectrum_usi is None:
             eprint(f"ERROR: [compare_usis] target_spectrum_usi must be provided, but is None")
@@ -137,7 +156,13 @@ class SpectrumComparator:
 
         self.fill_comparison_ions(comparison_ions, reference_spectrum, 'reference', include_charge_two=include_charge_two, verbose=verbose)
 
-        self.normalize_comparison_ions(comparison_ions, verbose=verbose)
+        self.normalize_comparison_ions(
+            comparison_ions,
+            reference_spectrum_usi=reference_spectrum_usi,
+            target_spectrum_usi=target_spectrum_usi,
+            verbose=verbose,
+            exclude_b1b2=exclude_b1b2,
+        )
 
         #print(json.dumps(comparison_ions, indent=2, sort_keys=True))
 
@@ -234,7 +259,14 @@ class SpectrumComparator:
 
     ####################################################################################################
     #### Normalize the comparison ions
-    def normalize_comparison_ions(self, comparison_ions, verbose=None):
+    def normalize_comparison_ions(
+        self,
+        comparison_ions,
+        reference_spectrum_usi=None,
+        target_spectrum_usi=None,
+        verbose=None,
+        exclude_b1b2=False,
+    ):
 
         if comparison_ions is None:
             eprint(f"ERROR: [fill_comparison_ions] comparison_ions may not be None")
@@ -245,6 +277,8 @@ class SpectrumComparator:
 
         peak_maxima = { 'reference': 0.0, 'target': 0.0 }
         peak_sums = { 'reference': 0.0, 'target': 0.0 }
+
+        usi = { 'reference': reference_spectrum_usi, 'target': target_spectrum_usi }
 
         # Record which peaks are outside the minimum and maximum mz
         peaks_to_delete = []
@@ -265,6 +299,15 @@ class SpectrumComparator:
         # Always delete y1 ions since they are not diagnostic and often contaminated co-fragmented peptide ions
         if 'y1' in comparison_ions:
             del(comparison_ions['y1'])
+
+        # Optionally delete b1 and b2 ions since they can be non-diagnostic/contaminating
+        if exclude_b1b2:
+            for ion_name in [ 'b1', 'b1^2', 'b2', 'b2^2' ]:
+                if ion_name in comparison_ions:
+                    #print (f"INFO: Excluding ion {ion_name} from comparison since --exclude_b1b2 is set")
+                    del(comparison_ions[ion_name])
+                    if verbose:
+                        print(f"INFO: Deleting peak {ion_name}")
 
         # Loop over all peaks and record the peak sums
         for peak_name, intensities in comparison_ions.items():
@@ -294,7 +337,13 @@ class SpectrumComparator:
                 if current_maximum == 0:
                     current_maximum = 1.0 # Avoid division by 0
                 if intensities[f"{spectrum_type}_intensity"] is not None:
-                    intensities[f"{spectrum_type}_intensity"] /= current_maximum
+                    ## if the spectrum is not an MS2PIP spectrum, then we can normalize by the peak_sum, 
+                    ## but if it is an MS2PIP spectrum, then we should not do this since the intensities are 
+                    ## already normalized to the TIC
+                    if usi[spectrum_type] is not None and 'MS2PIP' not in usi[spectrum_type]:
+                        intensities[f"{spectrum_type}_intensity"] /= current_maximum
+                    #else:
+                    #    print (f"INFO: Not normalizing {usi[spectrum_type]} intensities by peak sum since spectrum is from MS2PIP")
                 else:
                     intensities[f"{spectrum_type}_intensity"] = 0.0
                 if intensities[f"{spectrum_type}_intensity"] > overall_maximum:
@@ -432,6 +481,7 @@ def main():
     argparser.add_argument('--target_spectrum_usi', action='store', default=None, type=str, help='Target spectrum USI')
     argparser.add_argument('--reference_spectrum_usi', action='store', default=None, type=str, help='Reference spectrum USI')
     argparser.add_argument('--tolerance', action='store', default=None, type=str, help='Tolerance for annotation and comparison in ppm')
+    argparser.add_argument('--exclude_b1b2', action='store_true', help='Exclude b1/b2 ions from comparison')
     argparser.add_argument('--test', action='store', type=str, help='Set to a test tag to run, e.g. 1, 2, 3, or 4')
     params = argparser.parse_args()
 
@@ -461,6 +511,10 @@ def main():
         elif params.test == '5':
             params.target_spectrum_usi = 'mzspec:PXD000612:20120224_EXQ5_KiSh_SA_LabelFree_HeLa_Phospho_EGF_rep1_Fr4:scan:10072:M[Oxidation]VLNQDDHDDNDNEDDVNTAEK/3'
             params.reference_spectrum_usi = 'mzspec:MS2PIP:HCD:scan:10072:M[Oxidation]VLNQDDHDDNDNEDDVNTAEK/3'
+        elif params.test == '6':
+            params.target_spectrum_usi = 'mzspec:PXD020389:20171031_QE5_nLC3_AKP_UBIsite_SY5Y_CBLsKD_L-H_E1_17F_14:scan:5621:PLHGALQSASR/2'
+            params.reference_spectrum_usi = 'mzspec:MS2PIP:HCD:scan:1:PLHGALQSASR/2'
+            params.exclude_b1b2 = True
         if verbose:
             eprint(f"INFO: Using two test USIs for peptidoform ion RLTDQSRWSW/2")
 
@@ -477,7 +531,7 @@ def main():
         eprint(f"INFO: Using default tolerance of {params.tolerance} ppm")
 
     spectrum_comparator = SpectrumComparator()
-    comparison_scores = spectrum_comparator.compare_usis(reference_spectrum_usi=params.reference_spectrum_usi, target_spectrum_usi=params.target_spectrum_usi, tolerance=params.tolerance, verbose=verbose)
+    comparison_scores = spectrum_comparator.compare_usis(reference_spectrum_usi=params.reference_spectrum_usi, target_spectrum_usi=params.target_spectrum_usi, tolerance=params.tolerance, verbose=verbose, exclude_b1b2=params.exclude_b1b2)
 
     print(f"Comparison scores: {comparison_scores}")
 
