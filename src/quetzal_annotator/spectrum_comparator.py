@@ -512,8 +512,8 @@ def main():
             params.target_spectrum_usi = 'mzspec:PXD000612:20120224_EXQ5_KiSh_SA_LabelFree_HeLa_Phospho_EGF_rep1_Fr4:scan:10072:M[Oxidation]VLNQDDHDDNDNEDDVNTAEK/3'
             params.reference_spectrum_usi = 'mzspec:MS2PIP:HCD:scan:10072:M[Oxidation]VLNQDDHDDNDNEDDVNTAEK/3'
         elif params.test == '6':
-            params.target_spectrum_usi = 'mzspec:PXD020389:20171031_QE5_nLC3_AKP_UBIsite_SY5Y_CBLsKD_L-H_E1_17F_14:scan:5621:PLHGALQSASR/2'
-            params.reference_spectrum_usi = 'mzspec:MS2PIP:HCD:scan:1:PLHGALQSASR/2'
+            params.target_spectrum_usi = 'mzspec:PXD000612:20120224_EXQ5_KiSh_SA_LabelFree_HeLa_Phospho_EGF_rep1_Fr4:scan:10072:M[Oxidation]VLNQDDHDDNDNEDDVNTAEK/3'
+            params.reference_spectrum_usi = 'mzspec:MS2PIP:HCD:scan:10072:M[Oxidation]VLNQDDHDDNDNEDDVNTAEK/3'
             params.exclude_b1b2 = True
         if verbose:
             eprint(f"INFO: Using two test USIs for peptidoform ion RLTDQSRWSW/2")
