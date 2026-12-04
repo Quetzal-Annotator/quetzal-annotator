@@ -169,6 +169,7 @@ class MassReference:
             'Methylation': { 'delta_mass': 14.015650, 'residues': [ 'K', 'R', 'H' ] },
             'Carbamyl': { 'delta_mass': 43.005814, 'residues': [ 'K' ] },
             'Sulfide': { 'delta_mass': 31.972071, 'residues': [ 'S' ] },
+            'Delta:H(2)C(2)': { 'delta_mass': 26.015650, 'residues': [ 'Q' ] },
             #'Glycerinyl': { 'delta_mass': 88.016, 'formula': '+C', 'residues': [ 'K' ] },
             #'Pyrophospho': { 'delta_mass': 159.932662, 'residues': [ 'S', 'T', 'Y' ], 'neutral_losses': [ 177.943227, 79.966331 ] },
             #'Beta-methythiolation': { 'delta_mass': 45.987721, 'residues': [ 'C' ] },
@@ -176,6 +177,7 @@ class MassReference:
             #'Methylthio': { 'delta_mass': 45.987721, 'residues': [ 'K', 'D', 'N', 'C' ] },
             #'Ubiquitination': { 'delta_mass': 114.042927, 'residues': [ 'K' ] },
         }
+            #'Q[Delta:H(2)C(2)]': [ '-CO-NH3', '-NH3', '+CO', '-C' ], # The -C is somewhat speculative, but may be what's going on in mzspec:PXD999007:260113_mEclipse_PRM_ncORF89-Al(OH)3:scan:15551:AQDSQ[Delta:H(2)C(2)]VLEEER[Label:13C(6)15N(4)]/2
 
         #### If a labeling type was specified, then add modifications for that label
         if labels is not None:
@@ -270,6 +272,8 @@ class MassReference:
 
 
         # Define some potential neutral losses
+        # Interesting source of potential neutral losses for DEprotonated peptides: https://link.springer.com/article/10.1007/s13361-017-1842-5/tables/1
+        # 
         self.neutral_losses = {
             'lysine +CO-H2O': { 'formula': 'H2O+CO', 'residues': [ 'K' ],
                 'delta_mass': self.atomic_masses['hydrogen'] * 2 - self.atomic_masses['carbon'] * 1 },
@@ -306,6 +310,11 @@ class MassReference:
             #### A lot of spectra have it if is true
             'formamide': { 'formula': 'HCONH2', 'residues': [ 'S' ],
                 'delta_mass': 45.021464 },
+
+            #### Formaldehyde loss to serine definitely appears to be a big thing
+            #### This spectrum has loads of it: mzspec:PXD999007:250402_mEclipse_QC_ncORF-070:scan:2381:VSPAFG[Cation:Al[III]]SR[Label:13C(6)15N(4)]/2
+            'formaldehyde': { 'formula': 'CH2O', 'residues': [ 'S' ],
+                'delta_mass': 30.01056 },
 
             #### This was inspired by real and synthetic peptide spectra:
             #   mzspec:PXD014017:20180821_QE_HFX_LC2_SA_JMI_HLAIp_CRC-01_IFN2_R02:scan:51704:RLTDQSRWSW/2
@@ -740,7 +749,8 @@ class MassReference:
             'I': [ '-C3H6', '-CH2' ],
             'N': [ '-NH3' ],
             'D': [ '-H2O' ],
-            'Q': [ '-CO-NH3', '-NH3', '+CO'],
+            #'Q': [ '-CO-NH3', '-NH3', '+CO' ],
+            'Q': [ '-CO-NH3', '-NH3', '+CO', '-C' ], # The -C is somewhat speculative, but may be what's going on in mzspec:PXD999007:260113_mEclipse_PRM_ncORF89-Al(OH)3:scan:15551:AQDSQ[Delta:H(2)C(2)]VLEEER[Label:13C(6)15N(4)]/2
             #'K': [ '+CO-NH3', '-NH3', '+CO', '-C2H4-NH3', '+CO+H2ON2', '-NH3', '-C4H7N', '+CO+CO-C2H3N3', '+CO+H2O', '+CO-H2O'],
             'K': [ '+CO-NH3', '-NH3', '+CO', '-C2H4-NH3', '-NH3', '-C4H7N', '+CO+CO-C2H3N3', '+CO-H2O'],
             'E': [],
